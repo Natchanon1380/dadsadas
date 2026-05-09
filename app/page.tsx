@@ -1,65 +1,173 @@
-import Image from "next/image";
+"use client";
+
+import Map, { Source, Layer } from "react-map-gl/maplibre";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+import proj4 from "proj4";
+import * as turf from "@turf/turf";
+
+// ======================
+// Mission 1: Data Cleaning
+// ======================
+
+// HQ (Longitude, Latitude)
+const HQ: [number, number] = [101.4, 14.44];
+
+// Ranger UTM Zone 47N
+const rangerUTM: [number, number] = [769500, 1604500];
+
+// Define projection
+proj4.defs(
+  "EPSG:32647",
+  "+proj=utm +zone=47 +datum=WGS84 +units=m +no_defs"
+);
+
+// Convert UTM -> WGS84
+const ranger = proj4(
+  "EPSG:32647",
+  "EPSG:4326",
+  rangerUTM
+) as [number, number];
+
+// Supply Drop
+// แก้จาก [14.4800, 101.4500]
+// เป็น [Longitude, Latitude]
+const supplyDrop: [number, number] = [101.45, 14.48];
+
+// ======================
+// Mission 3: Distance
+// ======================
+
+const from = turf.point(HQ);
+const to = turf.point(ranger);
+
+const distance = turf.distance(from, to, {
+  units: "kilometers",
+});
+
+// ======================
+// GeoJSON
+// ======================
+
+const geojsonData = {
+  type: "FeatureCollection",
+  features: [
+    // HQ
+    {
+      type: "Feature",
+      properties: {
+        color: "#2563eb",
+        name: "HQ",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: HQ,
+      },
+    },
+
+    // Ranger
+    {
+      type: "Feature",
+      properties: {
+        color: "#dc2626",
+        name: "Ranger",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: ranger,
+      },
+    },
+
+    // Supply Drop
+    {
+      type: "Feature",
+      properties: {
+        color: "#eab308",
+        name: "Supply Drop",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: supplyDrop,
+      },
+    },
+
+    // Helicopter Route
+    {
+      type: "Feature",
+      properties: {
+        name: "Flight Route",
+      },
+      geometry: {
+        type: "LineString",
+        coordinates: [HQ, ranger],
+      },
+    },
+  ],
+};
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div style={{ width: "100vw", height: "100vh" }}>
+      {/* Distance Box */}
+      <div
+        style={{
+          position: "absolute",
+          top: 20,
+          left: 20,
+          zIndex: 10,
+          backgroundColor: "white",
+          padding: "12px 18px",
+          borderRadius: "12px",
+          fontWeight: "bold",
+          boxShadow: "0 4px 10px rgba(0,0,0,0.15)",
+        }}
+      >
+        Distance HQ → Ranger: {distance.toFixed(2)} km
+      </div>
+
+      <Map
+        initialViewState={{
+          longitude: 101.42,
+          latitude: 14.45,
+          zoom: 10,
+        }}
+        projection="globe"
+        style={{
+          width: "100%",
+          height: "100%",
+        }}
+        mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+      >
+        <Source
+          id="geojson-data"
+          type="geojson"
+          data={geojsonData as any}
+        >
+          {/* Route Line */}
+          <Layer
+            id="route-line"
+            type="line"
+            filter={["==", "$type", "LineString"]}
+            paint={{
+              "line-color": "#000000",
+              "line-width": 3,
+            }}
+          />
+
+          {/* Points */}
+          <Layer
+            id="points"
+            type="circle"
+            filter={["==", "$type", "Point"]}
+            paint={{
+              "circle-radius": 8,
+              "circle-color": ["get", "color"],
+              "circle-stroke-width": 2,
+              "circle-stroke-color": "#ffffff",
+            }}
+          />
+        </Source>
+      </Map>
     </div>
   );
 }
